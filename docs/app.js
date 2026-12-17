@@ -269,8 +269,16 @@ function openComplex(ci) {
   const x = cx(ci);
   const recent = recentDeals(D.byCi[ci] || [], ci, band, D.meta.updated);
   const fc = D.forecast.complex[ci]?.[band];
-  const fcHtml = fc && fc.some((v) => v > 0)
-    ? `<h2>이 단지에서 집이 나올 달</h2>${bars(fc, null, D.forecast.months.map(mLabel))}` : '';
+  let fcHtml = `<h3 class="sub">이 단지에서 매물이 나올 달 (${bandLabel()})</h3>`;
+  if (fc && fc.some((v) => v > 0)) {
+    const total = fc.reduce((a, b) => a + b, 0);
+    const peak = fc.indexOf(Math.max(...fc));
+    fcHtml += `<p class="small">앞으로 12개월 약 ${fmt1(total)}건, 가장 많은 달은 <b>${mLabel(D.forecast.months[peak])}</b>(${fmt1(fc[peak])}건)이에요.</p>`
+      + bars(fc, null, D.forecast.months.map(mLabel), total / fc.length)
+      + '<p class="muted small">막대 위 숫자: 예상 건수 · 점선: 월평균</p>';
+  } else {
+    fcHtml += '<p class="muted small">앞으로 12개월 안에 만기가 돌아오는 계약 정보가 없어요. 계약서에 기간이 적히지 않은 거래가 많거나, 이 면적 거래가 적은 단지예요.</p>';
+  }
   openSheet(x.name, `${x.umd} · ${bandLabel()} · 자전거 약 ${bikeMin(distOf(ci))}분 · 최근 6개월 새 계약 ${recent.length}건`,
     recent, fcHtml, naverUrl(x.name));
 }
