@@ -73,3 +73,4 @@ dialog h3 { font-size: 14px; margin: 14px 0 4px; color: var(--muted); }
 .naver { display: block; text-align: center; background: #03c75a; text-decoration: none; margin: 10px 0 4px; }
 svg text.val { fill: var(--ink); font-weight: 700; }
 #fcText b { color: var(--g3); }
+#hiddenNote { margin: 4px 0 0; }

@@ -1,7 +1,7 @@
 import { KAKAO_JS_KEY } from './config.js';
 import {
   CFG_KEYS, cheapEvenWithoutLoan, complexSummary, distKm, makeSetupLink, money, naverUrl, parseSetupHash,
-  recentDeals, regionForecast, regionTrend, savings, shade, validCfg, won,
+  recentDeals, regionForecast, regionTrend, savings, shade, validCfg, won, DEFAULT_MIN_DEALS,
 } from './cost.js';
 
 const $ = (id) => document.getElementById(id);
@@ -80,12 +80,17 @@ const qLabel = (q) => `${q.slice(2, 4)}년 ${q[5]}분기`;
 const bandLabel = () => BANDS.find(([b]) => b === band)[1];
 const placeName = () => cfg.place || '기준 위치';
 
+const minDeals = () => cfg.minDeals || DEFAULT_MIN_DEALS;
+let hiddenCount = 0;
+
 function summaries() {
   const out = [];
+  hiddenCount = 0;
   for (const ci of Object.keys(D.byCi)) {
     if (distOf(ci) > cfg.radius) continue;
     const s = complexSummary(D.byCi[ci], {}, cfg, band, D.meta.updated, Number(ci));
-    if (s.count > 0) out.push({ cid: Number(ci), ...s });
+    if (s.count >= minDeals()) out.push({ cid: Number(ci), ...s });
+    else if (s.count > 0) hiddenCount += 1;
   }
   return out;
 }
@@ -107,6 +112,8 @@ function render() {
   $('newLine').textContent = `이번 주 새로 올라온 아끼는 집 ${newGood.length}건 ▸`;
   $('newLine').onclick = () => openSheet('이번 주 새로 올라온 아끼는 집', '', newGood);
 
+  $('hiddenNote').textContent = hiddenCount
+    ? `최근 6개월 새 계약이 ${minDeals()}건 미만인 단지 ${hiddenCount}곳은 숨겼어요 (⚙에서 바꿀 수 있어요)` : '';
   renderBands();
   renderMap(sums);
   renderTop3(sums);
@@ -278,6 +285,7 @@ function openSettings() {
   $('placeInput').value = cur.place || '';
   $('placeResult').textContent = picked ? `✓ ${picked.place || '선택됨'}` : '';
   $('radius').value = String(cur.radius ?? 3);
+  $('minDeals').value = String(cur.minDeals ?? DEFAULT_MIN_DEALS);
   $('copied').hidden = true;
   $('cfgError').textContent = '';
   $('settings').showModal();
@@ -307,6 +315,7 @@ function readForm() {
   const o = {};
   for (const [, items] of FIELDS) for (const [k] of items) o[k] = f.get(k) === '' ? NaN : Number(f.get(k));
   o.radius = Number($('radius').value);
+  o.minDeals = Number($('minDeals').value);
   if (!picked) { $('cfgError').textContent = '기준 위치를 먼저 찾아 주세요'; return null; }
   Object.assign(o, picked);
   if (!CFG_KEYS.every((k) => Number.isFinite(o[k]))) { $('cfgError').textContent = '빈 칸을 채워 주세요'; return null; }
