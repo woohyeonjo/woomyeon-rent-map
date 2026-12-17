@@ -107,3 +107,16 @@ def test_sample_data_counts_as_bootstrap(tmp_path):
     meta = run(root=tmp_path, today="2026-12-14", fetch=fetcher({"202612": [deal()]}), geocoder=GEO, backfill="202612")
     assert meta["bootstrap"] is True and meta["new_ids"] == []
     assert "sample" not in out(tmp_path, "meta.json")
+
+
+def test_deals_json_only_recent_months(tmp_path):
+    run(root=tmp_path, today="2027-03-01", fetch=fetcher({"202601": [deal(month=1)], "202612": [deal()]}),
+        geocoder=GEO, backfill="202601")
+    assert [r["ym"] for r in out(tmp_path, "deals.json")] == ["2026-12"]
+
+
+def test_old_months_outside_display_not_marked_new(tmp_path):
+    f = fetcher({"202601": [deal(month=1)], "202612": [deal()]})
+    run(root=tmp_path, today="2027-03-01", fetch=f, geocoder=GEO, backfill="202601")
+    meta = run(root=tmp_path, today="2027-03-08", fetch=f, geocoder=GEO, backfill="202601")
+    assert meta["new_ids"] == []

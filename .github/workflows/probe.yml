@@ -1,0 +1,16 @@
+name: probe
+
+# GitHub 서버(해외 IP)에서 국토부 API가 열리는지만 확인한다. 응답 코드만 출력.
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          code=$(curl -s -o body.xml -w '%{http_code}' --max-time 30 \
+            "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent?serviceKey=${KEY}&LAWD_CD=11650&DEAL_YMD=202611&numOfRows=1&pageNo=1" || echo fail)
+          echo "HTTP $code"
+          grep -o '<resultCode>[^<]*</resultCode>\|<returnReasonCode>[^<]*</returnReasonCode>' body.xml || head -c 300 body.xml

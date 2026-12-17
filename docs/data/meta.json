@@ -1,1 +1,1 @@
-{"updated": "2026-12-21", "campus": [37.465, 127.0228], "radius_km": 3.0, "walk_km": 1.0, "new_ids": ["x127", "x128", "x129", "x130", "x131", "x132"], "bootstrap": false, "count": 132, "sample": true}
+{"updated":"2026-12-17","campus":[37.4650251198247,127.02276213139],"radius_km":3.0,"walk_km":1.0,"new_ids":[],"bootstrap":true,"count":16166}

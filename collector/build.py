@@ -15,11 +15,12 @@ from typing import Callable
 import yaml
 
 from .deals import Deal, area_band
+from .filters import drop_public_like
 from .forecast import add_months, build_forecast
 from .geo import Geocoder, complex_address, complex_id, haversine_km
 from .molit import MolitError, fetch_month
 from .settings import (
-    BACKFILL_FROM, CAMPUS_ADDRESS, CONVERSION_RATE_PCT, LAWD_CODES, MIN_AREA, RADIUS_KM, REFRESH_MONTHS, WALK_KM,
+    BACKFILL_FROM, CAMPUS_ADDRESS, DISPLAY_MONTHS, CONVERSION_RATE_PCT, LAWD_CODES, MIN_AREA, RADIUS_KM, REFRESH_MONTHS, WALK_KM,
 )
 from .trend import build_trend
 
@@ -76,6 +77,8 @@ def run(*, root: Path, today: str, fetch: Callable[[str, str], list[Deal]], geoc
         _write_json(p, rows)
     geocoder.save()
 
+    deals = drop_public_like(deals, CONVERSION_RATE_PCT)
+
     out_dir = root / "docs" / "data"
     prev_path = out_dir / "deals.json"
     prev = json.loads(prev_path.read_text(encoding="utf-8")) if prev_path.exists() else None
@@ -101,17 +104,20 @@ def run(*, root: Path, today: str, fetch: Callable[[str, str], list[Deal]], geoc
                      "first_seen": seen.get(k, today)})
 
     bootstrap = prev is None
-    new_ids = [] if bootstrap else [r["id"] for r in rows if r["id"] not in seen]
+    shown_from = add_months(today[:7], -DISPLAY_MONTHS)
+    new_ids = [] if bootstrap else [r["id"] for r in rows if r["ym"] >= shown_from and r["id"] not in seen]
     mv_path = root / "config" / "move_in.yaml"
     move_in = (yaml.safe_load(mv_path.read_text(encoding="utf-8")) or []) if mv_path.exists() else []
     meta = {"updated": today, "campus": list(campus), "radius_km": RADIUS_KM, "walk_km": WALK_KM,
             "new_ids": new_ids, "bootstrap": bootstrap, "count": len(rows)}
+    used = {r["cid"] for r in rows if r["ym"] >= shown_from}
+    complexes = {k: v for k, v in complexes.items() if k in used}
 
     _write_json(out_dir / "complexes.json", complexes)
     _write_json(out_dir / "forecast.json", build_forecast(rows, move_in, today))
     _write_json(out_dir / "trend.json", build_trend(rows, CONVERSION_RATE_PCT))
     _write_json(out_dir / "meta.json", meta)
-    _write_json(out_dir / "deals.json", rows)
+    _write_json(out_dir / "deals.json", [r for r in rows if r["ym"] >= shown_from])
     return meta
 
 
