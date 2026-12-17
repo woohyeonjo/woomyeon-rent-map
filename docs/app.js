@@ -1,8 +1,10 @@
-import { KAKAO_JS_KEY } from './config.js';
-import {
+// 폰 브라우저가 예전 파일을 쓰지 않도록, index.html이 붙인 ?v= 를 하위 파일에도 붙여 불러온다.
+const V = new URL(import.meta.url).search;
+const { KAKAO_JS_KEY } = await import(`./config.js${V}`);
+const {
   CFG_KEYS, cheapEvenWithoutLoan, complexSummary, distKm, makeSetupLink, money, naverUrl, parseSetupHash,
   recentDeals, regionForecast, regionTrend, savings, shade, validCfg, won, DEFAULT_MIN_DEALS,
-} from './cost.js';
+} = await import(`./cost.js${V}`);
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'wrm.cfg';
