@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><items>
+<item><aptNm>서초힐스</aptNm><contractTerm>26.08~28.08</contractTerm><contractType>신규</contractType><dealDay>3</dealDay><dealMonth>6</dealMonth><dealYear>2026</dealYear><deposit>50,000</deposit><excluUseAr>59.97</excluUseAr><floor>7</floor><jibun>773</jibun><monthlyRent>110</monthlyRent><sggCd>11650</sggCd><umdNm>우면동</umdNm><useRRRight></useRRRight></item>
+<item><aptNm>서초힐스</aptNm><contractTerm>26.07~28.07</contractTerm><contractType>갱신</contractType><dealDay>15</dealDay><dealMonth>6</dealMonth><dealYear>2026</dealYear><deposit>63,000</deposit><excluUseAr>84.98</excluUseAr><floor>12</floor><jibun>773</jibun><monthlyRent>0</monthlyRent><sggCd>11650</sggCd><umdNm>우면동</umdNm><useRRRight>사용</useRRRight></item>
+<item><aptNm>서초네이처힐</aptNm><contractTerm></contractTerm><contractType></contractType><dealDay>21</dealDay><dealMonth>6</dealMonth><dealYear>2026</dealYear><deposit>30,000</deposit><excluUseAr>59.9</excluUseAr><floor>3</floor><jibun>27</jibun><monthlyRent>150</monthlyRent><sggCd>11650</sggCd><umdNm>우면동</umdNm><useRRRight></useRRRight></item>
+</items><numOfRows>1000</numOfRows><pageNo>1</pageNo><totalCount>3</totalCount></body></response>

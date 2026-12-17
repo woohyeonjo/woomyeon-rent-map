@@ -1,0 +1,29 @@
+# woomyeon-rent-map
+
+## 목적
+
+삼성전자 서울 R&D 캠퍼스(서초구 우면동)에서 자전거 15분 안에 있는 아파트의 전월세 실거래를 지도에 보여 준다.
+각 거래를 "지금 집보다 매달 얼마 아끼는지"로 바꿔 보여 주고, 매물이 몰리는 달과 요즘 시세도 한 문장으로 알려 준다.
+
+- 페이지: https://woohyeonjo.github.io/woomyeon-rent-map/
+- 공개되는 것은 국토교통부 실거래가 공개자료뿐이다. 보증금·대출 같은 개인 값은 각 폰의 브라우저에만 저장된다.
+
+## 실행 방법
+
+```bash
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
+cp .env.example .env   # 키 채우기
+.venv/Scripts/python -m collector.build            # 수집 → docs/data/*.json
+.venv/Scripts/python -m pytest -q && npm test      # 테스트
+python -m http.server -d docs 8000                 # http://localhost:8000
+```
+
+- 주간 자동 실행: `.github/workflows/weekly.yml` (월 03:00 KST). Secrets: `DATA_GO_KR_KEY`, `KAKAO_REST_KEY`.
+- 설정 링크: 페이지 ⚙ → 값 입력 → "설정 링크 복사" → 카톡으로 전송. 링크의 `#` 뒷부분은 서버로 전송되지 않는다.
+- 신축 입주 물량은 `config/move_in.yaml`에 손으로 넣는다.
+
+## 남은 할 일
+
+- [ ] K-apt 단지별 관리비 (지금은 현재 집 ㎡당 관리비로 어림)
+- [ ] 전월세전환율을 한국부동산원 최신값으로 확인 (`collector/settings.py`)
+- [ ] 실제 경로 기반 자전거 15분 범위

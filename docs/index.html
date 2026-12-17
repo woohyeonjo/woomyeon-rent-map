@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>우면동 전월세 지도</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section id="nocfg" hidden>
+    <h1>설정 링크를 먼저 열어 주세요</h1>
+    <p>카톡으로 받은 설정 링크를 한 번 열면 그다음부터는 이 주소만 열면 돼요.</p>
+    <button id="openSettings2" class="btn">직접 입력하기</button>
+  </section>
+
+  <section id="main" hidden>
+    <header class="top">
+      <button id="openSettings" class="gear" aria-label="설정">⚙</button>
+      <h1 id="headline"></h1>
+      <p id="updated" class="muted"></p>
+      <button id="newLine" class="newline" hidden></button>
+    </header>
+
+    <nav id="bands" class="bands"></nav>
+
+    <div id="map"></div>
+    <p class="legend"><span class="sw g3"></span>많이 아껴요 <span class="sw g1"></span>조금 <span class="sw gray"></span>비슷해요 <span class="sw orange"></span>더 들어요</p>
+
+    <section class="card">
+      <h2>가장 많이 아끼는 곳</h2>
+      <ol id="top3" class="top3"></ol>
+    </section>
+
+    <section class="card">
+      <h2>이사하기 좋은 달</h2>
+      <p id="fcText"></p>
+      <div id="fcChart"></div>
+      <p class="muted small">이미 맺어진 계약의 만기로 짐작한 신호예요. 집주인이 들어와 살거나 집을 파는 경우는 알 수 없어요.</p>
+    </section>
+
+    <section class="card">
+      <h2>요즘 시세</h2>
+      <p id="trText"></p>
+      <button id="trToggle" class="chartbtn" aria-label="크게 보기"><div id="trChart"></div></button>
+      <div id="trMore" hidden>
+        <div id="trShare"></div>
+        <p class="muted small">월세 계약도 전세로 치면 얼마인지 바꿔서 그렸어요. 아래 선은 새 계약 중 월세 비율이에요.</p>
+      </div>
+    </section>
+
+    <p class="muted small foot">지도의 숫자는 지금 나와 있는 매물이 아니라 이미 맺어진 계약이에요. 국토교통부 실거래가 공개자료 기준.</p>
+  </section>
+</main>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-in">
+    <button class="close" data-close aria-label="닫기">✕</button>
+    <h2 id="sheetTitle"></h2>
+    <p id="sheetSub" class="muted"></p>
+    <ul id="sheetList" class="deals"></ul>
+    <div id="sheetFc"></div>
+  </div>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" id="cfgForm">
+    <h2>우리 집 설정</h2>
+    <p class="muted small">이 값은 이 폰에만 저장돼요. 금액은 만원 단위예요.</p>
+    <div id="cfgFields"></div>
+    <div class="row">
+      <button type="button" id="copyLink" class="btn ghost">설정 링크 복사</button>
+      <button type="submit" class="btn">저장</button>
+    </div>
+    <p id="copied" class="muted small" hidden>복사했어요. 카톡으로 보내 주세요.</p>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
