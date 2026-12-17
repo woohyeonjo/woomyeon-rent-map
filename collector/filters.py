@@ -17,7 +17,8 @@ def odd_deposit(d: Deal) -> bool:
     return d.deposit % 100 != 0
 
 
-def drop_public_like(deals: list[Deal], rate_pct: float) -> list[Deal]:
+def market_mask(deals: list[Deal], rate_pct: float) -> list[bool]:
+    """True = 일반 시장 거래로 본다."""
     pool: dict[tuple, list[int]] = {}
     for d in deals:
         if not odd_deposit(d):
@@ -30,4 +31,8 @@ def drop_public_like(deals: list[Deal], rate_pct: float) -> list[Deal]:
         m = med.get((area_band(d.area), d.year))
         return m is None or equiv(d.deposit, d.rent, rate_pct) >= LOW_RATIO * m
 
-    return [d for d in deals if ok(d)]
+    return [ok(d) for d in deals]
+
+
+def drop_public_like(deals: list[Deal], rate_pct: float) -> list[Deal]:
+    return [d for d, ok in zip(deals, market_mask(deals, rate_pct)) if ok]

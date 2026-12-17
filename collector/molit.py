@@ -69,16 +69,16 @@ def fetch_month(lawd: str, ymd: str, key: str, session: requests.Session | None 
     while True:
         params = {"serviceKey": key, "LAWD_CD": lawd, "DEAL_YMD": ymd, "numOfRows": ROWS, "pageNo": page}
         text = None
-        for attempt in range(3):
+        for attempt in range(5):
             try:
                 r = s.get(URL, params=params, timeout=30)
                 r.raise_for_status()
                 text = r.text
                 break
             except requests.RequestException as e:
-                if attempt == 2:
+                if attempt == 4:
                     raise MolitError(f"요청 실패 {lawd} {ymd} p{page}: {e}") from e
-                time.sleep(2 * (attempt + 1))
+                time.sleep(3 * 2 ** attempt)  # 3, 6, 12, 24초
         out.extend(parse_items(text, lawd))
         if page * ROWS >= _total(text):
             return out

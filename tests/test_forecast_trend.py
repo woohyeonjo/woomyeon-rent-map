@@ -1,7 +1,7 @@
 import pytest
 
 from collector.forecast import add_months, build_forecast
-from collector.trend import build_trend, equiv
+from collector.trend import build_area_trend, equiv, quarter, quarter_list
 
 
 def dd(**k):
@@ -50,23 +50,17 @@ def test_equiv_formula():
     assert equiv(10000, 100, 4.8) == 35000
 
 
-def test_trend_only_new_and_pooled_median():
-    deals = [dd(ym="2026-01", deposit=40000), dd(ym="2026-02", deposit=50000), dd(ym="2026-03", deposit=60000, rent=100),
-             dd(ym="2026-03", deposit=1, kind="renew")]
-    t = build_trend(deals, 5.0)
-    rows = {r["ym"]: r for r in t["bands"]["59"]}
-    assert rows["2026-03"]["n"] == 3
-    assert rows["2026-03"]["equiv"] == 50000  # 40000, 50000, 60000+24000 → 중위 50000
-    assert rows["2026-03"]["rent_share"] == pytest.approx(0.33, abs=0.01)
+def test_quarters():
+    assert quarter("2026-03") == "2026Q1" and quarter("2026-10") == "2026Q4"
+    assert quarter_list("2025Q4", "2026Q2") == ["2025Q4", "2026Q1", "2026Q2"]
 
 
-def test_change_6m():
-    deals = [dd(ym="2026-01", deposit=50000), dd(ym="2026-07", deposit=55000)]
-    t = build_trend(deals, 5.0)
-    # 2026-07 묶음 = 05,06,07 → 55000 / 2026-01 묶음 → 50000
-    assert t["summary"]["59"]["change_6m"] == pytest.approx(0.1)
-
-
-def test_change_6m_none_when_short():
-    t = build_trend([dd(ym="2026-01")], 5.0)
-    assert t["summary"]["59"]["change_6m"] is None
+def test_area_trend_sums_only_new_and_fills_gaps():
+    rows = [dict(area="a", ym="2026-01", band="59", kind="new", deposit=40000, rent=0),
+            dict(area="a", ym="2026-02", band="59", kind="new", deposit=50000, rent=50),
+            dict(area="a", ym="2026-02", band="59", kind="renew", deposit=1, rent=0),
+            dict(area="b", ym="2026-07", band="84", kind="new", deposit=80000, rent=0)]
+    t = build_area_trend(rows, 5.0)
+    assert t["quarters"] == ["2026Q1", "2026Q2", "2026Q3"]
+    assert t["areas"]["a"]["59"] == [[2, 1, 40, 1, 62, 1], 0, 0]  # 4억, 6.2억 구간
+    assert t["areas"]["b"]["84"] == [0, 0, [1, 0, 80, 1]]

@@ -1,41 +1,56 @@
-"""시세 추세: 신규 계약 전세 환산가 중위값(3개월 묶음)과 월세 비중."""
+"""시세 추세: 법정동·면적대·분기별 신규 계약 전세 환산가 분포(1,000만 원 구간별 건수).
+
+화면이 고른 반경 안의 동들의 분포를 더해서 중위값을 낸다 (평균은 비싼 신축 몇 건에 끌려간다).
+"""
 from __future__ import annotations
-
-from statistics import median
-
-from .forecast import BANDS, add_months
 
 
 def equiv(deposit: int, rent: int, rate_pct: float) -> int:
     return round(deposit + rent * 12 / (rate_pct / 100))
 
 
-def build_trend(deals: list[dict], rate_pct: float) -> dict:
-    by: dict[str, dict[str, list[dict]]] = {b: {} for b in BANDS}
-    for d in deals:
-        if d.get("kind") != "new" or d.get("band") not in by:
-            continue
-        by[d["band"]].setdefault(d["ym"], []).append(d)
+def quarter(ym: str) -> str:
+    return f"{ym[:4]}Q{(int(ym[5:7]) - 1) // 3 + 1}"
 
-    bands, summary = {}, {}
-    for b, months in by.items():
-        if not months:
+
+def quarter_list(first: str, last: str) -> list[str]:
+    y, q = int(first[:4]), int(first[5])
+    out = []
+    while f"{y}Q{q}" <= last:
+        out.append(f"{y}Q{q}")
+        y, q = (y + 1, 1) if q == 4 else (y, q + 1)
+    return out
+
+
+BUCKET = 1000  # 만원
+
+
+def build_area_trend(rows: list[dict], rate_pct: float) -> dict:
+    """rows: {"area", "ym", "band", "kind", "deposit", "rent"}.
+
+    반환: {"rate", "bucket", "quarters": [...],
+           "areas": {area: {band: [[n, 월세건수, 구간, 건수, 구간, 건수, ...] | 0, ...]}}}
+    구간 = 전세환산가 // 1000만원.
+    """
+    acc: dict[str, dict[str, dict[str, list]]] = {}
+    for r in rows:
+        if r.get("kind") != "new" or not r.get("band"):
             continue
-        first, last = min(months), max(months)
-        rows = []
-        m = first
-        while m <= last:
-            pool = [x for k in (add_months(m, -2), add_months(m, -1), m) for x in months.get(k, [])]
-            if pool:
-                rows.append({
-                    "ym": m,
-                    "equiv": round(median(equiv(x["deposit"], x["rent"], rate_pct) for x in pool)),
-                    "n": len(pool),
-                    "rent_share": round(sum(1 for x in pool if x["rent"] > 0) / len(pool), 2),
-                })
-            m = add_months(m, 1)
-        bands[b] = rows
-        byym = {r["ym"]: r["equiv"] for r in rows}
-        prev = byym.get(add_months(rows[-1]["ym"], -6))
-        summary[b] = {"change_6m": round((rows[-1]["equiv"] - prev) / prev, 3) if prev else None}
-    return {"rate": rate_pct, "bands": bands, "summary": summary}
+        c = acc.setdefault(r["area"], {}).setdefault(r["band"], {}).setdefault(quarter(r["ym"]), [0, 0, {}])
+        c[0] += 1
+        c[1] += 1 if r["rent"] > 0 else 0
+        b = equiv(r["deposit"], r["rent"], rate_pct) // BUCKET
+        c[2][b] = c[2].get(b, 0) + 1
+    qs = sorted({q for a in acc.values() for b in a.values() for q in b})
+    quarters = quarter_list(qs[0], qs[-1]) if qs else []
+
+    def pack(c):
+        if not c:
+            return 0
+        flat = [c[0], c[1]]
+        for b in sorted(c[2]):
+            flat += [b, c[2][b]]
+        return flat
+
+    areas = {a: {b: [pack(v.get(q)) for q in quarters] for b, v in bands.items()} for a, bands in acc.items()}
+    return {"rate": rate_pct, "bucket": BUCKET, "quarters": quarters, "areas": areas}

@@ -1,28 +1,35 @@
 """진입점: 수집 → 가공 → docs/data/*.json.
 
 python -m collector.build [--today YYYY-MM-DD] [--from YYYYMM]
+
+중심점·반경은 화면에서 각자 고르므로, 여기서는 수집 지역 전체를 처리한다.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import json
 import os
 import sys
+from dataclasses import fields
 from pathlib import Path
 from typing import Callable
 
 import yaml
 
 from .deals import Deal, area_band
-from .filters import drop_public_like
+from .filters import market_mask
 from .forecast import add_months, build_forecast
-from .geo import Geocoder, complex_address, complex_id, haversine_km
+from .geo import Geocoder, complex_address, complex_id
 from .molit import MolitError, fetch_month
 from .settings import (
-    BACKFILL_FROM, CAMPUS_ADDRESS, DISPLAY_MONTHS, CONVERSION_RATE_PCT, LAWD_CODES, MIN_AREA, RADIUS_KM, REFRESH_MONTHS, WALK_KM,
+    BACKFILL_FROM, CONVERSION_RATE_PCT, DISPLAY_MONTHS, LAWD_CODES, MIN_AREA, REFRESH_MONTHS,
 )
-from .trend import build_trend
+from .trend import build_area_trend
+
+DEAL_FIELDS = [f.name for f in fields(Deal)]
+KIND_CODE = {"new": 0, "renew": 1, "unknown": 2}
 
 
 def deal_key(d: Deal, cid: str) -> str:
@@ -38,86 +45,128 @@ def month_list(start: str, today: str) -> list[str]:
     return out
 
 
-def _write_json(path: Path, obj) -> None:
+def _atomic(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
     os.replace(tmp, path)
+
+
+def _write_json(path: Path, obj) -> None:
+    _atomic(path, json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def _read_raw(p: Path) -> list[dict]:
+    return json.loads(gzip.decompress(p.read_bytes()).decode("utf-8")) if p.exists() else []
+
+
+def _write_raw(p: Path, rows: list[dict]) -> None:
+    body = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    _atomic(p, gzip.compress(body, mtime=0))
+
+
+def _stamp(got: list[Deal], old: list[dict], today: str, boot: bool) -> list[dict]:
+    """거래마다 id와 처음 본 날(seen)을 붙인다. 처음 수집(boot)이면 seen은 빈 값."""
+    prev = {r["id"]: r["seen"] for r in old}
+    counts: dict[str, int] = {}
+    out = []
+    for d in got:
+        k = deal_key(d, complex_id(d))
+        counts[k] = counts.get(k, 0) + 1
+        if counts[k] > 1:
+            k = f"{k}#{counts[k]}"
+        out.append({**d.to_dict(), "id": k, "seen": prev.get(k, "" if boot else today)})
+    return out
 
 
 def run(*, root: Path, today: str, fetch: Callable[[str, str], list[Deal]], geocoder: Geocoder,
         backfill: str = BACKFILL_FROM, lawds=LAWD_CODES) -> dict:
     root = Path(root)
-    campus = geocoder.locate(CAMPUS_ADDRESS)
-    if not campus:
-        raise RuntimeError("캠퍼스 좌표를 찾지 못했습니다")
-
-    def keep(d: Deal) -> bool:
-        if d.area < MIN_AREA:
-            return False
-        loc = geocoder.locate(complex_address(d))
-        return bool(loc) and haversine_km(campus, loc) <= RADIUS_KM
-
+    raw_dir = root / "data" / "raw"
+    marker = raw_dir / ".complete"  # 한 번이라도 끝까지 성공했는지
+    boot = not marker.exists()
     months = month_list(backfill, today)
     fresh = set(months[-REFRESH_MONTHS:])
+
     staged: dict[Path, list[dict]] = {}
-    deals: list[Deal] = []
+    raw: list[dict] = []
     for lawd in lawds:
         for ym in months:
-            p = root / "data" / "raw" / lawd / f"{ym}.json"
+            p = raw_dir / lawd / f"{ym}.json.gz"
             if p.exists() and ym not in fresh:
-                deals += [Deal.from_dict(x) for x in json.loads(p.read_text(encoding="utf-8"))]
+                raw += _read_raw(p)
                 continue
-            got = [d for d in fetch(lawd, ym.replace("-", "")) if keep(d)]  # 오류면 여기서 예외 → 아무것도 안 씀
-            staged[p] = [d.to_dict() for d in got]
-            deals += got
+            got = [d for d in fetch(lawd, ym.replace("-", "")) if d.area >= MIN_AREA]  # 오류면 예외 → 아무것도 안 씀
+            rows = _stamp(got, _read_raw(p), today, boot)
+            if ym in fresh:
+                staged[p] = rows  # 최근 달은 전부 성공한 뒤에 쓴다
+            else:
+                _write_raw(p, rows)  # 지난 달은 바뀌지 않으니 바로 저장 → 중간에 끊겨도 이어서 받는다
+            raw += rows
 
-    # 여기까지 왔으면 수집 성공. 캐시와 결과를 쓴다.
     for p, rows in staged.items():
-        _write_json(p, rows)
+        _write_raw(p, rows)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(today, encoding="utf-8")
+
+    deals = [Deal(**{k: r[k] for k in DEAL_FIELDS}) for r in raw]
+    keep = market_mask(deals, CONVERSION_RATE_PCT)
+
+    # 단지 목록(좌표 있는 것만)
+    cidx: dict[str, int] = {}
+    complexes: list[list] = []
+    for d, ok in zip(deals, keep):
+        cid = complex_id(d)
+        if not ok or cid in cidx:
+            continue
+        loc = geocoder.locate(complex_address(d))
+        if loc:
+            cidx[cid] = len(complexes)
+            complexes.append([d.apt, d.umd, round(loc[0], 6), round(loc[1], 6), f"{d.lawd}-{d.umd}"])
     geocoder.save()
 
-    deals = drop_public_like(deals, CONVERSION_RATE_PCT)
-
-    out_dir = root / "docs" / "data"
-    prev_path = out_dir / "deals.json"
-    prev = json.loads(prev_path.read_text(encoding="utf-8")) if prev_path.exists() else None
-    meta_path = out_dir / "meta.json"
-    if prev is not None and meta_path.exists() and json.loads(meta_path.read_text(encoding="utf-8")).get("sample"):
-        prev = None  # 예시 데이터는 이전 결과로 치지 않는다
-    seen = {x["id"]: x["first_seen"] for x in prev} if prev else {}
-
-    rows, complexes, counts = [], {}, {}
-    for d in sorted(deals, key=lambda x: (x.year, x.month, x.day)):
-        cid = complex_id(d)
-        k = deal_key(d, cid)
-        counts[k] = counts.get(k, 0) + 1
-        if counts[k] > 1:
-            k = f"{k}#{counts[k]}"
-        lat, lng = geocoder.locate(complex_address(d))
-        dist = haversine_km(campus, (lat, lng))
-        complexes[cid] = {"name": d.apt, "umd": d.umd, "lat": lat, "lng": lng, "dist_km": round(dist, 2),
-                          "walk": dist <= WALK_KM, "maint_per_m2": None}
-        rows.append({"id": k, "cid": cid, "ym": f"{d.year}-{d.month:02d}", "day": d.day, "floor": d.floor,
-                     "area": d.area, "band": area_band(d.area), "deposit": d.deposit, "rent": d.rent,
-                     "kind": d.kind, "rr_used": d.rr_used, "term_end": d.term_end,
-                     "first_seen": seen.get(k, today)})
-
-    bootstrap = prev is None
     shown_from = add_months(today[:7], -DISPLAY_MONTHS)
-    new_ids = [] if bootstrap else [r["id"] for r in rows if r["ym"] >= shown_from and r["id"] not in seen]
+    out_deals, fc_rows, tr_rows = [], [], []
+    for d, r, ok in sorted(zip(deals, raw, keep), key=lambda t: (t[0].year, t[0].month, t[0].day)):
+        ci = cidx.get(complex_id(d))
+        if not ok or ci is None:
+            continue
+        ym, band = f"{d.year}-{d.month:02d}", area_band(d.area)
+        fc_rows.append({"cid": str(ci), "band": band, "kind": d.kind, "rr_used": d.rr_used, "term_end": d.term_end})
+        tr_rows.append({"area": complexes[ci][4], "ym": ym, "band": band, "kind": d.kind,
+                        "deposit": d.deposit, "rent": d.rent})
+        if ym >= shown_from:
+            is_new = 1 if (r["seen"] == today and not boot) else 0
+            out_deals.append([ci, ym, d.day, d.floor, d.area, d.deposit, d.rent, KIND_CODE[d.kind], is_new])
+
     mv_path = root / "config" / "move_in.yaml"
     move_in = (yaml.safe_load(mv_path.read_text(encoding="utf-8")) or []) if mv_path.exists() else []
-    meta = {"updated": today, "campus": list(campus), "radius_km": RADIUS_KM, "walk_km": WALK_KM,
-            "new_ids": new_ids, "bootstrap": bootstrap, "count": len(rows)}
-    used = {r["cid"] for r in rows if r["ym"] >= shown_from}
-    complexes = {k: v for k, v in complexes.items() if k in used}
+    fc = build_forecast(fc_rows, [], today)
+    fc_months = set(fc["months"])
+    forecast = {
+        "months": fc["months"],
+        "complex": fc["complex"],
+        "move_in": [m for m in move_in if m.get("month") in fc_months and "lat" in m and "lng" in m],
+    }
 
-    _write_json(out_dir / "complexes.json", complexes)
-    _write_json(out_dir / "forecast.json", build_forecast(rows, move_in, today))
-    _write_json(out_dir / "trend.json", build_trend(rows, CONVERSION_RATE_PCT))
+    areas: dict[str, list] = {}
+    for name, umd, lat, lng, key in complexes:
+        a = areas.setdefault(key, [umd, 0.0, 0.0, 0])
+        a[1] += lat
+        a[2] += lng
+        a[3] += 1
+    trend = build_area_trend(tr_rows, CONVERSION_RATE_PCT)
+    trend["centers"] = {k: [round(v[1] / v[3], 6), round(v[2] / v[3], 6), v[0]] for k, v in areas.items()}
+
+    meta = {"updated": today, "bootstrap": boot, "coverage": list(lawds.values()) if isinstance(lawds, dict)
+            else [LAWD_CODES[x] for x in lawds], "count": len(fc_rows),
+            "new": sum(x[8] for x in out_deals)}
+    out_dir = root / "docs" / "data"
+    _write_json(out_dir / "complexes.json", [c[:4] for c in complexes])
+    _write_json(out_dir / "forecast.json", forecast)
+    _write_json(out_dir / "trend.json", trend)
+    _write_json(out_dir / "deals.json", out_deals)
     _write_json(out_dir / "meta.json", meta)
-    _write_json(out_dir / "deals.json", [r for r in rows if r["ym"] >= shown_from])
     return meta
 
 
@@ -151,7 +200,7 @@ def main(argv=None) -> int:
         geo.save()
         print(f"수집 실패, 기존 파일은 그대로 둡니다: {e}", file=sys.stderr)
         return 1
-    print(f"완료: {meta['count']}건, 새 거래 {len(meta['new_ids'])}건")
+    print(f"완료: {meta['count']}건, 새 거래 {meta['new']}건")
     return 0
 
 

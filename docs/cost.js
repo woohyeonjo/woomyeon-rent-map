@@ -98,14 +98,18 @@ const b64u = {
 };
 
 export const CFG_KEYS = ['deposit', 'rent', 'maint', 'area', 'cash', 'sgiRate', 'companyLimit', 'companyRate',
-  'cashRate', 'maxDeposit', 'similar'];
+  'cashRate', 'maxDeposit', 'similar', 'lat', 'lng', 'radius'];
+
+const validCfg = (o) => !!o && CFG_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k]))
+  && (o.place === undefined || typeof o.place === 'string');
+export { validCfg };
 
 export function parseSetupHash(hash) {
   const mm = /#cfg=([A-Za-z0-9_-]+)/.exec(hash || '');
   if (!mm) return null;
   try {
     const o = JSON.parse(b64u.dec(mm[1]));
-    return CFG_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k])) ? o : null;
+    return validCfg(o) ? o : null;
   } catch {
     return null;
   }
@@ -113,5 +117,74 @@ export function parseSetupHash(hash) {
 
 export function makeSetupLink(cfg, baseUrl) {
   const o = Object.fromEntries(CFG_KEYS.map((k) => [k, cfg[k]]));
+  if (cfg.place) o.place = cfg.place;
   return `${baseUrl.split('#')[0]}#cfg=${b64u.enc(JSON.stringify(o))}`;
+}
+
+// ── 지역(중심점+반경) 계산 ──
+
+export function distKm(a, b) {
+  const r = Math.PI / 180;
+  const h = Math.sin(((b[0] - a[0]) * r) / 2) ** 2
+    + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+// forecast: {months, complex: {ci: {band: [12]}}, move_in: [{lat,lng,month,units,band_share}]}
+// complexes: [[name, umd, lat, lng], ...]
+export function regionForecast(forecast, complexes, center, radius, band) {
+  const n = forecast.months.length;
+  const expiry = Array(n).fill(0);
+  const moveIn = Array(n).fill(0);
+  for (const [ci, bands] of Object.entries(forecast.complex)) {
+    const c = complexes[Number(ci)];
+    if (!c || !bands[band] || distKm(center, [c[2], c[3]]) > radius) continue;
+    bands[band].forEach((v, i) => { expiry[i] += v; });
+  }
+  for (const m of forecast.move_in || []) {
+    const i = forecast.months.indexOf(m.month);
+    if (i < 0 || distKm(center, [m.lat, m.lng]) > radius) continue;
+    moveIn[i] += m.units * ((m.band_share || {})[band] || 0);
+  }
+  const total = expiry.map((v, i) => v + moveIn[i]);
+  const avg = total.reduce((a, b) => a + b, 0) / n;
+  const peak = avg > 0 ? total.indexOf(Math.max(...total)) : -1;
+  return { months: forecast.months, expiry, moveIn, total, avg, peak };
+}
+
+// trend: {bucket, quarters, areas: {key: {band: [[n, nRent, b1, c1, b2, c2, ...] | 0]}}, centers: {key: [lat,lng,umd]}}
+// 반경 안 동들의 구간별 건수를 합쳐 중위값(구간 가운데 값)을 낸다.
+export function regionTrend(trend, center, radius, band) {
+  const keys = Object.keys(trend.centers).filter((k) => distKm(center, trend.centers[k]) <= radius);
+  const bucket = trend.bucket || 1000;
+  const rows = trend.quarters.map((q, i) => {
+    let n = 0, nr = 0;
+    const hist = new Map();
+    for (const k of keys) {
+      const c = trend.areas[k]?.[band]?.[i];
+      if (!c) continue;
+      n += c[0]; nr += c[1];
+      for (let j = 2; j < c.length; j += 2) hist.set(c[j], (hist.get(c[j]) || 0) + c[j + 1]);
+    }
+    if (!n) return null;
+    let acc = 0, med = null;
+    for (const b of [...hist.keys()].sort((a, z) => a - z)) {
+      acc += hist.get(b);
+      if (acc >= n / 2) { med = (b + 0.5) * bucket; break; }
+    }
+    return { q, n, median: med, share: nr / n };
+  }).filter(Boolean);
+  const last = rows.at(-1);
+  const prev = last && rows.find((r) => r.q === shiftQuarter(last.q, -2));
+  return { rows, umds: keys.map((k) => trend.centers[k][2]), change: prev ? (last.median - prev.median) / prev.median : null };
+}
+export function shiftQuarter(q, n) {
+  const t = Number(q.slice(0, 4)) * 4 + Number(q[5]) - 1 + n;
+  return `${Math.floor(t / 4)}Q${(t % 4) + 1}`;
+}
+
+// 네이버 부동산 모바일 검색. "새티스(402-10)" 같은 괄호는 뺀다.
+export function naverUrl(name) {
+  const q = name.replace(/\(.*?\)/g, '').trim();
+  return `https://m.land.naver.com/search/result/${encodeURIComponent(q)}`;
 }

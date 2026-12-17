@@ -10,9 +10,9 @@
 <body>
 <main id="app">
   <section id="nocfg" hidden>
-    <h1>설정 링크를 먼저 열어 주세요</h1>
-    <p>카톡으로 받은 설정 링크를 한 번 열면 그다음부터는 이 주소만 열면 돼요.</p>
-    <button id="openSettings2" class="btn">직접 입력하기</button>
+    <h1>이사하면 주거비를 아낄 수 있는 곳을 찾아 드려요</h1>
+    <p>기준 위치(회사·학교 등)와 지금 집 조건을 넣으면, 근처 아파트 실거래를 "지금 집보다 매달 얼마 아끼는지"로 바꿔 보여 드려요. 입력한 값은 이 폰에만 저장돼요.</p>
+    <button id="openSettings2" class="btn">시작하기</button>
   </section>
 
   <section id="main" hidden>
@@ -46,7 +46,8 @@
       <button id="trToggle" class="chartbtn" aria-label="크게 보기"><div id="trChart"></div></button>
       <div id="trMore" hidden>
         <div id="trShare"></div>
-        <p class="muted small">월세 계약도 전세로 치면 얼마인지 바꿔서 그렸어요. 아래 선은 새 계약 중 월세 비율이에요.</p>
+        <p class="muted small">월세 계약도 전세로 치면 얼마인지 바꿔서 분기별 중간값을 그렸어요. 아래 선은 새 계약 중 월세 비율이에요.</p>
+        <p id="trArea" class="muted small"></p>
       </div>
     </section>
 
@@ -59,6 +60,7 @@
     <button class="close" data-close aria-label="닫기">✕</button>
     <h2 id="sheetTitle"></h2>
     <p id="sheetSub" class="muted"></p>
+    <a id="sheetNaver" class="btn naver" target="_blank" rel="noopener" hidden>네이버 부동산에서 지금 매물 보기 ↗</a>
     <ul id="sheetList" class="deals"></ul>
     <div id="sheetFc"></div>
   </div>
@@ -66,14 +68,24 @@
 
 <dialog id="settings">
   <form method="dialog" id="cfgForm">
-    <h2>우리 집 설정</h2>
+    <h2>설정</h2>
     <p class="muted small">이 값은 이 폰에만 저장돼요. 금액은 만원 단위예요.</p>
+    <h3>기준 위치</h3>
+    <div class="place">
+      <input id="placeInput" type="text" placeholder="주소나 장소 이름 (예: 성촌길 33)" autocomplete="off">
+      <button type="button" id="placeSearch" class="btn ghost">찾기</button>
+    </div>
+    <p id="placeResult" class="small"></p>
+    <label class="radius">반경
+      <select id="radius"><option value="1">1km (걸어서 15분)</option><option value="2">2km</option><option value="3">3km (자전거 15분)</option><option value="5">5km</option></select>
+    </label>
     <div id="cfgFields"></div>
     <div class="row">
       <button type="button" id="copyLink" class="btn ghost">설정 링크 복사</button>
       <button type="submit" class="btn">저장</button>
     </div>
-    <p id="copied" class="muted small" hidden>복사했어요. 카톡으로 보내 주세요.</p>
+    <p id="cfgError" class="err small"></p>
+    <p id="copied" class="muted small" hidden>복사했어요. 이 링크를 열면 같은 설정이 들어가요. 금액이 담겨 있으니 가족에게만 보내 주세요.</p>
   </form>
 </dialog>
 
