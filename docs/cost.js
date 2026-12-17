@@ -101,7 +101,9 @@ export const CFG_KEYS = ['deposit', 'rent', 'maint', 'area', 'cash', 'sgiRate', 
   'cashRate', 'maxDeposit', 'similar', 'lat', 'lng', 'radius'];
 
 const validCfg = (o) => !!o && CFG_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k]))
-  && (o.place === undefined || typeof o.place === 'string');
+  && (o.place === undefined || typeof o.place === 'string')
+  && (o.minDeals === undefined || (Number.isInteger(o.minDeals) && o.minDeals >= 1));
+export const DEFAULT_MIN_DEALS = 3;
 export { validCfg };
 
 export function parseSetupHash(hash) {
@@ -118,6 +120,7 @@ export function parseSetupHash(hash) {
 export function makeSetupLink(cfg, baseUrl) {
   const o = Object.fromEntries(CFG_KEYS.map((k) => [k, cfg[k]]));
   if (cfg.place) o.place = cfg.place;
+  if (cfg.minDeals) o.minDeals = cfg.minDeals;
   return `${baseUrl.split('#')[0]}#cfg=${b64u.enc(JSON.stringify(o))}`;
 }
 

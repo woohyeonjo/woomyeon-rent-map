@@ -120,3 +120,12 @@ test('quarter shift', () => {
 test('naver url strips parentheses', () => {
   assert.equal(naverUrl('새티스(402-10)'), `https://m.land.naver.com/search/result/${encodeURIComponent('새티스')}`);
 });
+test('minDeals is optional but must be a positive integer', () => {
+  assert.deepEqual(parseSetupHash(new URL(makeSetupLink({ ...CFG, minDeals: 5 }, 'https://x/')).hash).minDeals, 5);
+  assert.equal(parseSetupHash(new URL(makeSetupLink(CFG, 'https://x/')).hash).minDeals, undefined);
+  const bad = makeSetupLink(CFG, 'https://x/').split('#cfg=')[1];
+  const o = JSON.parse(Buffer.from(bad.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
+  o.minDeals = 0;
+  const enc = Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  assert.equal(parseSetupHash(`#cfg=${enc}`), null);
+});

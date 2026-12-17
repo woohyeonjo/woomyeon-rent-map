@@ -26,6 +26,7 @@
     <nav id="bands" class="bands"></nav>
 
     <div id="map"></div>
+    <p id="hiddenNote" class="muted small"></p>
     <p class="legend"><span class="sw g3"></span>많이 아껴요 <span class="sw g1"></span>조금 <span class="sw gray"></span>비슷해요 <span class="sw orange"></span>더 들어요</p>
 
     <section class="card">
@@ -78,6 +79,9 @@
     <p id="placeResult" class="small"></p>
     <label class="radius">반경
       <select id="radius"><option value="1">1km (걸어서 15분)</option><option value="2">2km</option><option value="3">3km (자전거 15분)</option><option value="5">5km</option></select>
+    </label>
+    <label class="radius">보여 줄 단지
+      <select id="minDeals"><option value="1">거래 1건 이상 (전부)</option><option value="3">최근 6개월 3건 이상</option><option value="5">최근 6개월 5건 이상</option></select>
     </label>
     <div id="cfgFields"></div>
     <div class="row">
