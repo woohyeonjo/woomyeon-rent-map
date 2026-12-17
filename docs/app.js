@@ -188,13 +188,19 @@ function bars(values, extra, labels, avg) {
   const tot = values.map((v, i) => v + (extra?.[i] ?? 0));
   const max = Math.max(...tot, avg ?? 0, 0.0001);
   const y = (v) => TOP + H - (v / max) * H;
-  let s = `<svg viewBox="0 0 ${W} ${TOP + H + 16}" width="100%">`;
+  const twoLine = labels.some((l) => typeof l === 'object');
+  let s = `<svg viewBox="0 0 ${W} ${TOP + H + (twoLine ? 28 : 16)}" width="100%">`;
   values.forEach((v, i) => {
     const h1 = (v / max) * H, h2 = ((extra?.[i] ?? 0) / max) * H;
     s += `<rect x="${i * bw + 3}" y="${TOP + H - h1}" width="${bw - 6}" height="${h1}" rx="2" fill="#3fa36b"/>`;
     if (h2) s += `<rect x="${i * bw + 3}" y="${TOP + H - h1 - h2}" width="${bw - 6}" height="${h2}" rx="2" fill="#e8893a"/>`;
     if (tot[i] > 0) s += `<text x="${i * bw + bw / 2}" y="${y(tot[i]) - 2}" text-anchor="middle" class="val">${fmt1(tot[i])}</text>`;
-    s += `<text x="${i * bw + bw / 2}" y="${TOP + H + 12}" text-anchor="middle">${labels[i]}</text>`;
+    const l = labels[i];
+    s += `<text x="${i * bw + bw / 2}" y="${TOP + H + 12}" text-anchor="middle">${typeof l === 'object' ? l.m : l}</text>`;
+    if (typeof l === 'object' && l.y) {
+      s += `<text x="${i * bw + 2}" y="${TOP + H + 25}" text-anchor="start" class="yr">${l.y}</text>`;
+      if (i > 0) s += `<line x1="${i * bw}" x2="${i * bw}" y1="${TOP}" y2="${TOP + H + 26}" stroke="#c9cec9" stroke-width="1"/>`;
+    }
   });
   if (avg) {
     s += `<line x1="0" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="#1d2320" stroke-dasharray="4 3" stroke-width="1"/>`;
@@ -203,6 +209,10 @@ function bars(values, extra, labels, avg) {
 }
 
 const mLabel = (m) => `${Number(m.slice(5))}월`;
+const ymLabel = (m) => `${m.slice(2, 4)}년 ${Number(m.slice(5))}월`;
+// 막대 축: 첫 달과 1월에만 연도를 붙인다 → "1월 / 27년"
+const axis = (months) => months.map((m, i) => ({ m: mLabel(m), y: i === 0 || m.endsWith('-01') ? `${m.slice(2, 4)}년` : '' }));
+const range = (months) => `${ymLabel(months[0])} ~ ${ymLabel(months.at(-1))}`;
 
 function renderForecast() {
   const r = regionForecast(D.forecast, D.complexes, center(), cfg.radius, band);
@@ -211,10 +221,10 @@ function renderForecast() {
     $('fcChart').innerHTML = '';
     return;
   }
-  $('fcText').innerHTML = `<b>${mLabel(r.months[r.peak])}</b>에 가장 많이 나올 것 같아요. `
+  $('fcText').innerHTML = `<span class="muted small">${range(r.months)}</span><br><b>${ymLabel(r.months[r.peak])}</b>에 가장 많이 나올 것 같아요. `
     + `약 <b>${fmt1(r.total[r.peak])}건</b>으로, 1년 월평균 ${fmt1(r.avg)}건의 ${(r.total[r.peak] / r.avg).toFixed(1)}배예요.`;
   const hasMoveIn = r.moveIn.some((x) => x > 0);
-  $('fcChart').innerHTML = bars(r.expiry, hasMoveIn ? r.moveIn : null, r.months.map(mLabel), r.avg)
+  $('fcChart').innerHTML = bars(r.expiry, hasMoveIn ? r.moveIn : null, axis(r.months), r.avg)
     + `<p class="muted small">막대 위 숫자: 그달 예상 건수 · 점선: 1년 월평균${hasMoveIn ? ' · 주황: 새 아파트 입주' : ''}</p>`;
 }
 
@@ -273,8 +283,8 @@ function openComplex(ci) {
   if (fc && fc.some((v) => v > 0)) {
     const total = fc.reduce((a, b) => a + b, 0);
     const peak = fc.indexOf(Math.max(...fc));
-    fcHtml += `<p class="small">앞으로 12개월 약 ${fmt1(total)}건, 가장 많은 달은 <b>${mLabel(D.forecast.months[peak])}</b>(${fmt1(fc[peak])}건)이에요.</p>`
-      + bars(fc, null, D.forecast.months.map(mLabel), total / fc.length)
+    fcHtml += `<p class="small">앞으로 12개월 약 ${fmt1(total)}건, 가장 많은 달은 <b>${ymLabel(D.forecast.months[peak])}</b>(${fmt1(fc[peak])}건)이에요.</p>`
+      + bars(fc, null, axis(D.forecast.months), total / fc.length)
       + '<p class="muted small">막대 위 숫자: 예상 건수 · 점선: 월평균</p>';
   } else {
     fcHtml += '<p class="muted small">앞으로 12개월 안에 만기가 돌아오는 계약 정보가 없어요. 계약서에 기간이 적히지 않은 거래가 많거나, 이 면적 거래가 적은 단지예요.</p>';
