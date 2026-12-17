@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>우면동 전월세 지도</title>
-<link rel="stylesheet" href="style.css">
+<script>
+  // 매번 최신 화면 파일을 받는다 (파일이 작아서 부담 없음)
+  window.__v = Date.now();
+  document.write('<link rel="stylesheet" href="style.css?v=' + window.__v + '">');
+</script>
 </head>
 <body>
 <main id="app">
@@ -93,6 +97,6 @@
   </form>
 </dialog>
 
-<script type="module" src="app.js"></script>
+<script type="module">import(`./app.js?v=${window.__v}`);</script>
 </body>
 </html>
