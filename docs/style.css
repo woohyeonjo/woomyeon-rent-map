@@ -74,3 +74,5 @@ dialog h3 { font-size: 14px; margin: 14px 0 4px; color: var(--muted); }
 svg text.val { fill: var(--ink); font-weight: 700; }
 #fcText b { color: var(--g3); }
 #hiddenNote { margin: 4px 0 0; }
+h3.sub { font-size: 15px; margin: 16px 0 4px; }
+.sheet-in .small b { color: var(--g3); }
