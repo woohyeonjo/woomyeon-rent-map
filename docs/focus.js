@@ -1,5 +1,5 @@
 // 정해 둔 단지들만 깊게 보는 화면의 계산. 금액 단위는 만원. 브라우저 밖(node 테스트)에서도 돈다.
-import { monthsBack, savings } from './cost.js';
+import { monthlyCost, monthsBack, savings } from './cost.js';
 
 export const bandOf = (a) => (a < 55 ? null : a <= 65 ? '59' : a < 80 ? '74' : a <= 90 ? '84' : '90+');
 const KIND = ['new', 'renew', 'unknown'];
@@ -36,6 +36,7 @@ export function stats(deals, band, today, cfg, rate) {
   const median = quantile(eq, 0.5);
   const ago = quantile(yearAgo.map((d) => equiv(d, rate)), 0.5);
   const sv = cfg ? recent.map((d) => savings(d, {}, cfg)).filter((v) => v != null) : [];
+  const cost = cfg ? recent.map((d) => monthlyCost(d, {}, cfg)).filter((v) => v != null) : [];
 
   const renew = mine.filter((d) => d.kind === 'renew' && d.ym >= monthsBack(today, 12));
   const byQ = new Map();
@@ -54,6 +55,7 @@ export function stats(deals, band, today, cfg, rate) {
     p75: quantile(eq, 0.75),
     change: median != null && ago ? (median - ago) / ago : null,
     saving: quantile(sv, 0.5),
+    cost: { lo: quantile(cost, 0.25), mid: quantile(cost, 0.5), hi: quantile(cost, 0.75), n: cost.length },
     overBudget: recent.length > 0 && cfg != null && sv.length === 0,
     rentShare: recent.length ? recent.filter((d) => d.rent > 0).length / recent.length : null,
     renewCount: renew.length,
@@ -73,7 +75,8 @@ export function sumForecast(forecast, cids, band) {
 }
 
 // 화면용 짧은 이름: "서초네이처힐3단지" → "네이처힐 3단지"
-export const shortName = (n) => n.replace(/^서초네이처힐/, '네이처힐').replace(/(\D)(\d+)단지$/, '$1 $2단지');
+export const shortName = (n) => n.replace(/^서초네이처힐/, '네이처힐').replace(/(\D)(\d+)단지$/, '$1 $2단지')
+  .replace(/^호반써밋서초파크뷰$/, '호반 파크뷰').replace(/^호반써밋서초파크$/, '호반 서초파크');
 
 // 지금 집을 전세로 치면
 export const homeEquiv = (cfg, rate) => equiv({ deposit: cfg.deposit, rent: cfg.rent }, rate);
