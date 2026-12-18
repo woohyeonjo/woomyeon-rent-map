@@ -129,3 +129,9 @@ test('minDeals is optional but must be a positive integer', () => {
   const enc = Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   assert.equal(parseSetupHash(`#cfg=${enc}`), null);
 });
+
+test('FIELDS covers every money key', async () => {
+  const { FIELDS, CFG_KEYS } = await import('./cost.js');
+  const keys = FIELDS.flatMap(([, items]) => items.map(([k]) => k));
+  assert.deepEqual(CFG_KEYS.filter((k) => !['lat', 'lng', 'radius'].includes(k)).sort(), keys.sort());
+});

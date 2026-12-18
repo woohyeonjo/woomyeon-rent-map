@@ -77,3 +77,18 @@ svg text.val { fill: var(--ink); font-weight: 700; }
 h3.sub { font-size: 15px; margin: 16px 0 4px; }
 .sheet-in .small b { color: var(--g3); }
 svg text.yr { fill: var(--ink); font-weight: 700; }
+/* 단지 추적 화면 */
+.clist { list-style: none; margin: 0; padding: 0; }
+.clist li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid #eceeec; cursor: pointer; }
+.clist li:first-child { border-top: 0; }
+.clist .nm { flex: 1; font-weight: 600; }
+.clist .nm small { display: block; font-weight: 400; color: var(--muted, #6b736e); font-size: 13px; }
+.badge { white-space: nowrap; font-weight: 700; font-size: 14px; padding: 4px 8px; border-radius: 8px; background: #eef1ee; }
+.badge.g3 { background: #1b7f4b; color: #fff; } .badge.g2 { background: #3fa36b; color: #fff; }
+.badge.g1 { background: #cfe9da; color: #145c37; } .badge.gray { background: #e3e6e3; }
+.badge.orange { background: #fbe1cc; color: #9a4a0c; } .badge.none { color: #6b736e; font-weight: 400; }
+svg.range text { font-size: 11px; } svg.range text.none { fill: #9aa19c; } svg.range text.home { fill: #c4641c; font-weight: 700; }
+table.floors { border-collapse: collapse; font-size: 14px; } table.floors td { padding: 3px 14px 3px 0; }
+.targets { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-bottom: 8px; }
+label.chk { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.foot a { white-space: nowrap; }

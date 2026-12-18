@@ -137,3 +137,15 @@ def test_resume_after_failure_is_still_bootstrap(tmp_path):
         go(tmp_path, "2026-12-14", {"202601": [deal(month=1)], "202612": MolitError("x")}, "202601")
     meta = go(tmp_path, "2026-12-14", {"202601": [deal(month=1)], "202612": [deal()]}, "202601")
     assert meta["bootstrap"] is True and meta["new"] == 0
+
+
+def test_focus_has_full_history_of_focus_umds_only(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "focus.yaml").write_text("umds: [우면동]\ndefault: [서초힐스, 없는단지]\n", encoding="utf-8")
+    go(tmp_path, "2027-03-01", {"202601": [deal(month=1)], "202612": [deal(), deal(jibun="1")]}, "202601")
+    f = out(tmp_path, "focus.json")
+    names = {ci: c[0] for ci, c in f["complexes"].items()}
+    assert sorted(names.values()) == ["서초힐스", "서초힐스"]  # 우면동 773, 1 둘 다 (이름 같아도 단지 다름)
+    assert [d[1] for d in f["deals"]] == ["2026-01", "2026-12", "2026-12"]  # 오래된 달도 남는다
+    assert len(f["deals"][0]) == 10 and f["rate"] > 0
+    assert [names[ci] for ci in f["default"]] == ["서초힐스", "서초힐스"]

@@ -4,32 +4,15 @@ const { KAKAO_JS_KEY } = await import(`./config.js${V}`);
 const {
   CFG_KEYS, cheapEvenWithoutLoan, complexSummary, distKm, makeSetupLink, money, naverUrl, parseSetupHash,
   recentDeals, regionForecast, regionTrend, savings, shade, validCfg, won, DEFAULT_MIN_DEALS,
+  FIELDS,
 } = await import(`./cost.js${V}`);
+const { axis, bars, fmt1, line, range, ymLabel } = await import(`./charts.js${V}`);
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'wrm.cfg';
 const BANDS = [['59', '59㎡(25평)'], ['74', '74㎡(30평)'], ['84', '84㎡(34평)'], ['90+', '90㎡↑']];
 const KIND = ['new', 'renew', 'unknown'];
 const WALK_KM = 1;
-
-// 설정 화면 항목: [키, 이름, 설명, 기본값]
-const FIELDS = [
-  ['지금 집', [
-    ['deposit', '보증금', '만원', ''],
-    ['rent', '월세', '만원, 전세면 0', ''],
-    ['maint', '관리비', '만원/월', ''],
-    ['area', '전용면적', '㎡', ''],
-  ]],
-  ['돈 사정', [
-    ['cash', '보증금에 넣을 수 있는 현금', '만원', ''],
-    ['cashRate', '그 현금을 예금하면 받을 금리', '%', 2.5],
-    ['sgiRate', '전세대출 금리', '%, 모자란 보증금을 빌릴 때', 4.0],
-    ['companyLimit', '이사할 때 새로 받을 수 있는 저리 대출 한도', '만원, 회사·정책대출, 없으면 0', 0],
-    ['companyRate', '그 저리 대출 금리', '%', 0],
-    ['maxDeposit', '감당할 수 있는 보증금 최대', '만원', ''],
-    ['similar', '"비슷하다"로 볼 차이', '만원/월', 5],
-  ]],
-];
 
 let cfg = null;
 let D = null; // {deals, byCi, complexes, meta, forecast, trend}
@@ -78,7 +61,6 @@ const center = () => [cfg.lat, cfg.lng];
 const cx = (ci) => ({ name: D.complexes[ci][0], umd: D.complexes[ci][1], lat: D.complexes[ci][2], lng: D.complexes[ci][3] });
 const distOf = (ci) => distKm(center(), [D.complexes[ci][2], D.complexes[ci][3]]);
 const bikeMin = (km) => Math.max(1, Math.ceil(km / 0.25));
-const qLabel = (q) => `${q.slice(2, 4)}년 ${q[5]}분기`;
 const bandLabel = () => BANDS.find(([b]) => b === band)[1];
 const placeName = () => cfg.place || '기준 위치';
 
@@ -181,38 +163,6 @@ function renderTop3(sums) {
   });
 }
 
-const fmt1 = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
-
-function bars(values, extra, labels, avg) {
-  const W = 320, H = 90, TOP = 12, n = values.length, bw = W / n;
-  const tot = values.map((v, i) => v + (extra?.[i] ?? 0));
-  const max = Math.max(...tot, avg ?? 0, 0.0001);
-  const y = (v) => TOP + H - (v / max) * H;
-  const twoLine = labels.some((l) => typeof l === 'object');
-  let s = `<svg viewBox="0 0 ${W} ${TOP + H + (twoLine ? 28 : 16)}" width="100%">`;
-  values.forEach((v, i) => {
-    const h1 = (v / max) * H, h2 = ((extra?.[i] ?? 0) / max) * H;
-    s += `<rect x="${i * bw + 3}" y="${TOP + H - h1}" width="${bw - 6}" height="${h1}" rx="2" fill="#3fa36b"/>`;
-    if (h2) s += `<rect x="${i * bw + 3}" y="${TOP + H - h1 - h2}" width="${bw - 6}" height="${h2}" rx="2" fill="#e8893a"/>`;
-    if (tot[i] > 0) s += `<text x="${i * bw + bw / 2}" y="${y(tot[i]) - 2}" text-anchor="middle" class="val">${fmt1(tot[i])}</text>`;
-    const l = labels[i];
-    s += `<text x="${i * bw + bw / 2}" y="${TOP + H + 12}" text-anchor="middle">${typeof l === 'object' ? l.m : l}</text>`;
-    if (typeof l === 'object' && l.y) {
-      s += `<text x="${i * bw + 2}" y="${TOP + H + 25}" text-anchor="start" class="yr">${l.y}</text>`;
-      if (i > 0) s += `<line x1="${i * bw}" x2="${i * bw}" y1="${TOP}" y2="${TOP + H + 26}" stroke="#c9cec9" stroke-width="1"/>`;
-    }
-  });
-  if (avg) {
-    s += `<line x1="0" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="#1d2320" stroke-dasharray="4 3" stroke-width="1"/>`;
-  }
-  return s + '</svg>';
-}
-
-const mLabel = (m) => `${Number(m.slice(5))}월`;
-const ymLabel = (m) => `${m.slice(2, 4)}년 ${Number(m.slice(5))}월`;
-// 막대 축: 첫 달과 1월에만 연도를 붙인다 → "1월 / 27년"
-const axis = (months) => months.map((m, i) => ({ m: mLabel(m), y: i === 0 || m.endsWith('-01') ? `${m.slice(2, 4)}년` : '' }));
-const range = (months) => `${ymLabel(months[0])} ~ ${ymLabel(months.at(-1))}`;
 
 function renderForecast() {
   const r = regionForecast(D.forecast, D.complexes, center(), cfg.radius, band);
@@ -228,16 +178,6 @@ function renderForecast() {
     + `<p class="muted small">막대 위 숫자: 그달 예상 건수 · 점선: 1년 월평균${hasMoveIn ? ' · 주황: 새 아파트 입주' : ''}</p>`;
 }
 
-function line(rows, key, fmt) {
-  const W = 320, H = 90;
-  if (rows.length < 2) return '<p class="muted small">자료가 부족해요</p>';
-  const vs = rows.map((r) => r[key]);
-  const lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
-  const pts = rows.map((r, i) => `${(i / (rows.length - 1)) * W},${H - ((r[key] - lo) / span) * (H - 10) - 5}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H + 16}" width="100%"><polyline points="${pts}" fill="none" stroke="#1b7f4b" stroke-width="2"/>`
-    + `<text x="0" y="${H + 12}">${qLabel(rows[0].q)}</text><text x="${W}" y="${H + 12}" text-anchor="end">${qLabel(rows.at(-1).q)}</text>`
-    + `<text x="${W}" y="10" text-anchor="end">${fmt(hi)}</text><text x="${W}" y="${H}" text-anchor="end">${fmt(lo)}</text></svg>`;
-}
 
 function renderTrend() {
   const t = regionTrend(D.trend, center(), cfg.radius, band);

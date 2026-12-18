@@ -126,7 +126,10 @@ def run(*, root: Path, today: str, fetch: Callable[[str, str], list[Deal]], geoc
     geocoder.save()
 
     shown_from = add_months(today[:7], -DISPLAY_MONTHS)
-    out_deals, fc_rows, tr_rows = [], [], []
+    fpath = root / "config" / "focus.yaml"
+    focus_cfg = (yaml.safe_load(fpath.read_text(encoding="utf-8")) or {}) if fpath.exists() else {}
+    focus_umds = set(focus_cfg.get("umds") or [])
+    out_deals, fc_rows, tr_rows, focus_deals = [], [], [], []
     for d, r, ok in sorted(zip(deals, raw, keep), key=lambda t: (t[0].year, t[0].month, t[0].day)):
         ci = cidx.get(complex_id(d))
         if not ok or ci is None:
@@ -135,8 +138,11 @@ def run(*, root: Path, today: str, fetch: Callable[[str, str], list[Deal]], geoc
         fc_rows.append({"cid": str(ci), "band": band, "kind": d.kind, "rr_used": d.rr_used, "term_end": d.term_end})
         tr_rows.append({"area": complexes[ci][4], "ym": ym, "band": band, "kind": d.kind,
                         "deposit": d.deposit, "rent": d.rent})
+        is_new = 1 if (r["seen"] == today and not boot) else 0
+        if d.umd in focus_umds:
+            focus_deals.append([ci, ym, d.day, d.floor, d.area, d.deposit, d.rent, KIND_CODE[d.kind],
+                                1 if d.rr_used else 0, is_new])
         if ym >= shown_from:
-            is_new = 1 if (r["seen"] == today and not boot) else 0
             out_deals.append([ci, ym, d.day, d.floor, d.area, d.deposit, d.rent, KIND_CODE[d.kind], is_new])
 
     mv_path = root / "config" / "move_in.yaml"
@@ -167,6 +173,14 @@ def run(*, root: Path, today: str, fetch: Callable[[str, str], list[Deal]], geoc
     _write_json(out_dir / "trend.json", trend)
     _write_json(out_dir / "deals.json", out_deals)
     _write_json(out_dir / "meta.json", meta)
+    fci = sorted({x[0] for x in focus_deals})
+    defaults = focus_cfg.get("default") or []
+    _write_json(out_dir / "focus.json", {
+        "rate": CONVERSION_RATE_PCT,
+        "complexes": {str(ci): complexes[ci][:2] for ci in fci},
+        "default": [str(ci) for n in defaults for ci in fci if complexes[ci][0] == n],
+        "deals": focus_deals,
+    })
     return meta
 
 

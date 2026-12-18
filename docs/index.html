@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>우면동 전월세 지도</title>
+<title>우면동 단지 전월세</title>
 <script>
   // 매번 최신 화면 파일을 받는다 (파일이 작아서 부담 없음)
   window.__v = Date.now();
@@ -14,8 +14,8 @@
 <body>
 <main id="app">
   <section id="nocfg" hidden>
-    <h1>이사하면 주거비를 아낄 수 있는 곳을 찾아 드려요</h1>
-    <p>기준 위치(회사·학교 등)와 지금 집 조건을 넣으면, 근처 아파트 실거래를 "지금 집보다 매달 얼마 아끼는지"로 바꿔 보여 드려요. 입력한 값은 이 폰에만 저장돼요.</p>
+    <h1>정해 둔 아파트 단지들의 전월세를 지켜봐 드려요</h1>
+    <p>지금 집 조건을 넣으면, 단지마다 실거래를 "지금 집보다 매달 얼마 아끼는지"로 바꿔 보여 드려요. 입력한 값은 이 폰에만 저장돼요.</p>
     <button id="openSettings2" class="btn">시작하기</button>
   </section>
 
@@ -29,13 +29,16 @@
 
     <nav id="bands" class="bands"></nav>
 
-    <div id="map"></div>
-    <p id="hiddenNote" class="muted small"></p>
-    <p class="legend"><span class="sw g3"></span>많이 아껴요 <span class="sw g1"></span>조금 <span class="sw gray"></span>비슷해요 <span class="sw orange"></span>더 들어요</p>
+    <section class="card">
+      <h2>단지별 한눈에</h2>
+      <p class="muted small">최근 6개월 새 계약 기준. 누르면 단지 자세히 보기</p>
+      <ol id="list" class="clist"></ol>
+    </section>
 
     <section class="card">
-      <h2>가장 많이 아끼는 곳</h2>
-      <ol id="top3" class="top3"></ol>
+      <h2>단지별 전세 가격대</h2>
+      <p class="muted small">월세도 전세로 바꿔 계산했어요. 점은 중간값, 막대는 가운데 절반 계약이 들어간 범위예요.</p>
+      <div id="rangeChart"></div>
     </section>
 
     <section class="card">
@@ -46,17 +49,13 @@
     </section>
 
     <section class="card">
-      <h2>요즘 시세</h2>
+      <h2>시세 흐름 (고른 단지 전체)</h2>
       <p id="trText"></p>
-      <button id="trToggle" class="chartbtn" aria-label="크게 보기"><div id="trChart"></div></button>
-      <div id="trMore" hidden>
-        <div id="trShare"></div>
-        <p class="muted small">월세 계약도 전세로 치면 얼마인지 바꿔서 분기별 중간값을 그렸어요. 아래 선은 새 계약 중 월세 비율이에요.</p>
-        <p id="trArea" class="muted small"></p>
-      </div>
+      <div id="trChart"></div>
     </section>
 
-    <p class="muted small foot">지도의 숫자는 지금 나와 있는 매물이 아니라 이미 맺어진 계약이에요. 국토교통부 실거래가 공개자료 기준.</p>
+    <p class="muted small foot">숫자는 지금 나와 있는 매물이 아니라 이미 맺어진 계약이에요. 국토교통부 실거래가 공개자료 기준.
+      <a href="map.html">지역 지도로 보기 →</a></p>
   </section>
 </main>
 
@@ -66,8 +65,8 @@
     <h2 id="sheetTitle"></h2>
     <p id="sheetSub" class="muted"></p>
     <a id="sheetNaver" class="btn naver" target="_blank" rel="noopener" hidden>네이버 부동산에서 지금 매물 보기 ↗</a>
-    <div id="sheetFc"></div>
-    <h3 id="sheetListTitle" class="sub">최근 6개월 계약</h3>
+    <div id="sheetBody"></div>
+    <h3 id="sheetListTitle" class="sub">최근 1년 계약</h3>
     <ul id="sheetList" class="deals"></ul>
   </div>
 </div>
@@ -76,18 +75,8 @@
   <form method="dialog" id="cfgForm">
     <h2>설정</h2>
     <p class="muted small">이 값은 이 폰에만 저장돼요. 금액은 만원 단위예요.</p>
-    <h3>기준 위치</h3>
-    <div class="place">
-      <input id="placeInput" type="text" placeholder="주소나 장소 이름 (예: 성촌길 33)" autocomplete="off">
-      <button type="button" id="placeSearch" class="btn ghost">찾기</button>
-    </div>
-    <p id="placeResult" class="small"></p>
-    <label class="radius">반경
-      <select id="radius"><option value="1">1km (걸어서 15분)</option><option value="2">2km</option><option value="3">3km (자전거 15분)</option><option value="5">5km</option></select>
-    </label>
-    <label class="radius">보여 줄 단지
-      <select id="minDeals"><option value="1">거래 1건 이상 (전부)</option><option value="3">최근 6개월 3건 이상</option><option value="5">최근 6개월 5건 이상</option></select>
-    </label>
+    <h3>지켜볼 단지</h3>
+    <div id="targets" class="targets"></div>
     <div id="cfgFields"></div>
     <div class="row">
       <button type="button" id="copyLink" class="btn ghost">설정 링크 복사</button>
@@ -98,6 +87,6 @@
   </form>
 </dialog>
 
-<script type="module">import(`./app.js?v=${window.__v}`);</script>
+<script type="module">import(`./focus-app.js?v=${window.__v}`);</script>
 </body>
 </html>
