@@ -24,7 +24,8 @@ test('quarterOf', () => {
 test('shortName trims only the long prefix', () => {
   assert.equal(shortName('서초네이처힐3단지'), '네이처힐 3단지');
   assert.equal(shortName('서초힐스'), '서초힐스');
-  assert.equal(shortName('호반써밋서초파크'), '호반써밋서초파크');
+  assert.equal(shortName('호반써밋서초파크'), '호반 서초파크');
+  assert.equal(shortName('서초호반써밋'), '서초호반써밋');
 });
 
 test('stats: recent window, year-ago change, renewals and floors', () => {
@@ -42,6 +43,8 @@ test('stats: recent window, year-ago change, renewals and floors', () => {
   assert.equal(s.rrShare, 0.5);
   assert.deepEqual(s.floors.map((f) => f.n), [0, 4, 1]);
   assert.ok(s.saving != null);
+  assert.equal(s.cost.n, 3);
+  assert.ok(s.cost.lo <= s.cost.mid && s.cost.mid <= s.cost.hi);
 });
 
 test('sumForecast adds complexes and ignores missing', () => {
