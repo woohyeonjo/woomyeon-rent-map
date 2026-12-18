@@ -97,12 +97,32 @@ const b64u = {
   dec: (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))),
 };
 
+// 설정 화면 항목: [키, 이름, 설명, 기본값]
+export const FIELDS = [
+  ['지금 집', [
+    ['deposit', '보증금', '만원', ''],
+    ['rent', '월세', '만원, 전세면 0', ''],
+    ['maint', '관리비', '만원/월', ''],
+    ['area', '전용면적', '㎡', ''],
+  ]],
+  ['돈 사정', [
+    ['cash', '보증금에 넣을 수 있는 현금', '만원', ''],
+    ['cashRate', '그 현금을 예금하면 받을 금리', '%', 2.5],
+    ['sgiRate', '전세대출 금리', '%, 모자란 보증금을 빌릴 때', 4.0],
+    ['companyLimit', '이사할 때 새로 받을 수 있는 저리 대출 한도', '만원, 회사·정책대출, 없으면 0', 0],
+    ['companyRate', '그 저리 대출 금리', '%', 0],
+    ['maxDeposit', '감당할 수 있는 보증금 최대', '만원', ''],
+    ['similar', '"비슷하다"로 볼 차이', '만원/월', 5],
+  ]],
+];
+
 export const CFG_KEYS = ['deposit', 'rent', 'maint', 'area', 'cash', 'sgiRate', 'companyLimit', 'companyRate',
   'cashRate', 'maxDeposit', 'similar', 'lat', 'lng', 'radius'];
 
 const validCfg = (o) => !!o && CFG_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k]))
   && (o.place === undefined || typeof o.place === 'string')
-  && (o.minDeals === undefined || (Number.isInteger(o.minDeals) && o.minDeals >= 1));
+  && (o.minDeals === undefined || (Number.isInteger(o.minDeals) && o.minDeals >= 1))
+  && (o.targets === undefined || (Array.isArray(o.targets) && o.targets.every((x) => typeof x === 'string')));
 export const DEFAULT_MIN_DEALS = 3;
 export { validCfg };
 
@@ -121,6 +141,7 @@ export function makeSetupLink(cfg, baseUrl) {
   const o = Object.fromEntries(CFG_KEYS.map((k) => [k, cfg[k]]));
   if (cfg.place) o.place = cfg.place;
   if (cfg.minDeals) o.minDeals = cfg.minDeals;
+  if (cfg.targets) o.targets = cfg.targets;
   return `${baseUrl.split('#')[0]}#cfg=${b64u.enc(JSON.stringify(o))}`;
 }
 
